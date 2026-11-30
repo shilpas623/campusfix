@@ -1,0 +1,124 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusFix | Report an Issue</title>
+    <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+
+    <header id="main-header">
+        <h1>CampusFix</h1>
+        <p>Submit a Facility Maintenance Request</p>
+        <nav id="main-nav">
+            <ul>
+                <li><a href="{% url 'index' %}">Home</a></li>
+                <li><a href="{% url 'issues' %}">Track Issues</a></li>
+                <li><a href="{% url 'report' %}" class="active">Report an Issue</a></li>
+                {% if user_role == 'Staff' %}
+                    <li><a href="{% url 'manage_master_data' %}">Manage Buildings/Categories</a></li>
+                {% endif %}
+                <li>
+                    <form method="POST" action="{% url 'logout' %}" class="nav-logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="nav-logout-btn">Logout ({{ user.username }} - {{ user_role }})</button>
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section id="overview-grid">
+            <article class="card">
+                <h2>New Issue Report Form (Django ModelForm)</h2>
+                <p>Submitting as <strong>{{ user.username }}</strong> ({{ user.email }}). Priority is computed automatically from urgency.</p>
+
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert-banner {% if message.tags == 'error' %}alert-error{% endif %}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+
+                {% if form.errors %}
+                    <div class="alert-banner alert-error">
+                        {{ form.errors }}
+                    </div>
+                {% endif %}
+
+                <form id="issue-form" method="POST" action="{% url 'report' %}" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+
+                    <label for="building">Campus Building *</label>
+                    {{ form.building }}
+
+                    <label for="location">Room / Lab Number *</label>
+                    {{ form.room_number }}
+
+                    <label for="category">Issue Category *</label>
+                    <select id="category" name="category">
+                        {% for cat in categories_list %}
+                            <option value="{{ cat.id }}"
+                                    data-cost="{{ cat.base_cost }}"
+                                    data-sla="{{ cat.sla_hours }}"
+                                    {% if form.category.value|stringformat:"s" == cat.id|stringformat:"s" %}selected{% endif %}>
+                                {{ cat.name }} (Base: ₹{{ cat.base_cost }} | SLA: {{ cat.sla_hours }}h)
+                            </option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="urgency">Urgency Level (1 = Low, 5 = Critical) *</label>
+                    {{ form.urgency }}
+
+                    <label for="description">Detailed Description *</label>
+                    {{ form.description }}
+
+                    <label for="attachment">Attach Photo / Document (Optional — JPG, PNG, PDF, DOCX, TXT up to 5MB)</label>
+                    {{ form.attachment }}
+
+                    <button type="submit" class="btn btn-primary">Submit Issue Ticket</button>
+                </form>
+
+                <div id="form-feedback"></div>
+            </article>
+
+            <aside class="card sidebar">
+                <h3>Session Summary</h3>
+                <div class="estimator-box">
+                    <p><strong>Tickets Submitted This Session:</strong> {{ session_tickets_created }}</p>
+                    <p><strong>Preferred Category Cookie:</strong> {{ saved_category }}</p>
+                </div>
+
+                <h3>Live SLA &amp; Cost Estimator</h3>
+                <p>Calculated dynamically from database category rates and urgency level:</p>
+                <div class="estimator-box">
+                    <p><strong>Estimated Response Time:</strong> <span id="est-sla">--</span></p>
+                    <p><strong>Estimated Repair Budget:</strong> ₹<span id="est-cost">--</span></p>
+                </div>
+
+                <h3>Recently Logged</h3>
+                <ul id="recent-submissions">
+                    {% for item in recent_issues %}
+                        <li>
+                            <strong>{{ item.ticket_code }}</strong> ({{ item.category.name }}) – {{ item.location_display }}
+                            {% if item.attachment %}
+                                [<a href="{% url 'download_attachment' item.id %}">Download</a>]
+                            {% endif %}
+                        </li>
+                    {% empty %}
+                        <li>No tickets logged yet.</li>
+                    {% endfor %}
+                </ul>
+            </aside>
+        </section>
+    </main>
+
+    <footer id="main-footer">
+        <p>&copy; 2026 CampusFix Facility Management System. All Rights Reserved.</p>
+    </footer>
+
+    <script src="{% static 'tracker/js/script.js' %}"></script>
+</body>
+</html>

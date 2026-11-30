@@ -1,0 +1,146 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusFix | Manage Buildings &amp; Categories</title>
+    <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+
+    <header id="main-header">
+        <h1>CampusFix</h1>
+        <p>Staff Reference Data Management (Buildings &amp; Categories)</p>
+        <nav id="main-nav">
+            <ul>
+                <li><a href="{% url 'index' %}">Home</a></li>
+                <li><a href="{% url 'issues' %}">Track Issues</a></li>
+                <li><a href="{% url 'report' %}">Report an Issue</a></li>
+                <li><a href="{% url 'manage_master_data' %}" class="active">Manage Buildings/Categories</a></li>
+                <li>
+                    <form method="POST" action="{% url 'logout' %}" class="nav-logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="nav-logout-btn">Logout ({{ user.username }} - {{ user_role }})</button>
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert-banner {% if message.tags == 'error' %}alert-error{% endif %}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+
+        <section id="overview-grid">
+            <article class="card">
+                <h2>Campus Buildings ({{ buildings.count }})</h2>
+                {% if building_form.errors %}
+                    <div class="alert-banner alert-error">{{ building_form.errors }}</div>
+                {% endif %}
+                <form method="POST" action="{% url 'manage_master_data' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_building">
+                    <label>Building Code *</label>
+                    {{ building_form.code }}
+                    <label>Building Name *</label>
+                    {{ building_form.name }}
+                    <label>Number of Floors *</label>
+                    {{ building_form.floors }}
+                    <button type="submit" class="btn btn-primary">Add Building</button>
+                </form>
+
+                <table style="margin-top: 20px;">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Name</th>
+                            <th>Floors</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in buildings %}
+                        <tr>
+                            <form method="POST" action="{% url 'manage_master_data' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="edit_building">
+                                <input type="hidden" name="building_id" value="{{ b.id }}">
+                                <td><input type="text" name="code" value="{{ b.code }}" style="padding: 5px; width: 85px;" required></td>
+                                <td><input type="text" name="name" value="{{ b.name }}" style="padding: 5px; width: 155px;" required></td>
+                                <td><input type="number" name="floors" value="{{ b.floors }}" min="1" style="padding: 5px; width: 60px;" required></td>
+                                <td style="white-space: nowrap;">
+                                    <button type="submit" class="btn btn-small btn-edit">Save</button>
+                            </form>
+                                    <form method="POST" action="{% url 'delete_building' b.id %}" class="inline-form">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                                    </form>
+                                </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </article>
+
+            <article class="card">
+                <h2>Maintenance Categories ({{ categories.count }})</h2>
+                {% if category_form.errors %}
+                    <div class="alert-banner alert-error">{{ category_form.errors }}</div>
+                {% endif %}
+                <form method="POST" action="{% url 'manage_master_data' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_category">
+                    <label>Category Name *</label>
+                    {{ category_form.name }}
+                    <label>Base Repair Cost (₹) *</label>
+                    {{ category_form.base_cost }}
+                    <label>Target SLA (Hours) *</label>
+                    {{ category_form.sla_hours }}
+                    <button type="submit" class="btn btn-primary">Add Category</button>
+                </form>
+
+                <table style="margin-top: 20px;">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Base Cost</th>
+                            <th>SLA (h)</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in categories %}
+                        <tr>
+                            <form method="POST" action="{% url 'manage_master_data' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="edit_category">
+                                <input type="hidden" name="category_id" value="{{ c.id }}">
+                                <td><input type="text" name="name" value="{{ c.name }}" style="padding: 5px; width: 130px;" required></td>
+                                <td><input type="number" name="base_cost" value="{{ c.base_cost }}" min="0" step="50" style="padding: 5px; width: 85px;" required></td>
+                                <td><input type="number" name="sla_hours" value="{{ c.sla_hours }}" min="1" style="padding: 5px; width: 60px;" required></td>
+                                <td style="white-space: nowrap;">
+                                    <button type="submit" class="btn btn-small btn-edit">Save</button>
+                            </form>
+                                    <form method="POST" action="{% url 'delete_category' c.id %}" class="inline-form">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                                    </form>
+                                </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </article>
+        </section>
+    </main>
+
+    <footer id="main-footer">
+        <p>&copy; 2026 CampusFix Facility Management System. All Rights Reserved.</p>
+    </footer>
+
+</body>
+</html>

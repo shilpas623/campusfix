@@ -1,0 +1,56 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusFix | Login</title>
+    <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+
+    <header id="main-header">
+        <h1>CampusFix</h1>
+        <p>Sign In to Campus Facility Portal</p>
+        <nav id="main-nav">
+            <ul>
+                <li><a href="{% url 'index' %}">Home</a></li>
+                <li><a href="{% url 'login' %}" class="active">Login</a></li>
+                <li><a href="{% url 'signup' %}">Sign Up</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section class="card auth-card">
+            <h2>Account Login</h2>
+            <p>Enter your credentials to access the issue tracker.</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert-banner {% if message.tags == 'error' %}alert-error{% endif %}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="POST" action="{% url 'login' %}">
+                {% csrf_token %}
+
+                <label for="username">Username *</label>
+                <input type="text" id="username" name="username" placeholder="Enter your username" required>
+
+                <label for="password">Password *</label>
+                <input type="password" id="password" name="password" placeholder="Enter your password" required>
+
+                <button type="submit" class="btn btn-primary">Login</button>
+            </form>
+
+            <p class="auth-switch">New to CampusFix? <a href="{% url 'signup' %}">Create an account</a>.</p>
+        </section>
+    </main>
+
+    <footer id="main-footer">
+        <p>&copy; 2026 CampusFix Facility Management System. All Rights Reserved.</p>
+    </footer>
+
+</body>
+</html>

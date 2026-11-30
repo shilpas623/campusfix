@@ -1,0 +1,85 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusFix | Home</title>
+    <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+
+    <header id="main-header">
+        <h1>CampusFix</h1>
+        <p>Campus Facility Maintenance &amp; Issue Tracking System</p>
+        <nav id="main-nav">
+            <ul>
+                <li><a href="{% url 'index' %}" class="active">Home</a></li>
+                {% if user.is_authenticated %}
+                    <li><a href="{% url 'issues' %}">Track Issues</a></li>
+                    <li><a href="{% url 'report' %}">Report an Issue</a></li>
+                    <li><a href="{% url 'logout' %}" class="nav-logout">Logout ({{ user.username }} - {{ user_role }})</a></li>
+                {% else %}
+                    <li><a href="{% url 'login' %}">Login</a></li>
+                    <li><a href="{% url 'signup' %}">Sign Up</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section id="hero-section" class="card">
+            <h2>Keeping Our Campus Safe, Functional, and Clean</h2>
+            <p>CampusFix streamlines facility management by allowing students, faculty, and staff to report infrastructure faults in real time and track maintenance progress transparently.</p>
+            {% if user.is_authenticated %}
+                <a href="{% url 'report' %}" class="btn btn-primary">Report a New Issue</a>
+            {% else %}
+                <a href="{% url 'login' %}" class="btn btn-primary">Login to Report or Track Issues</a>
+            {% endif %}
+        </section>
+
+        <section id="overview-grid">
+            <article class="card">
+                <h3>How CampusFix Works</h3>
+                <ol>
+                    <li><strong>Identify:</strong> Spot a broken projector, leaking pipe, or electrical fault.</li>
+                    <li><strong>Submit:</strong> Log the location, category, and urgency via our portal.</li>
+                    <li><strong>Track:</strong> Monitor live repair statuses based on your campus role.</li>
+                </ol>
+
+                <figure>
+                    <img src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=800&q=80" alt="University Campus Engineering Block" width="100%">
+                    <figcaption>Figure 1: Main Academic Block covered under 24/7 CampusFix Rapid Maintenance.</figcaption>
+                </figure>
+            </article>
+
+            <aside class="card sidebar">
+                <h3>Session &amp; Cookie Activity</h3>
+                <div class="estimator-box">
+                    <p><strong>Session Page Views:</strong> {{ session_visits }}</p>
+                    <p><strong>Login Time (Session):</strong> {{ login_time }}</p>
+                    <p><strong>Tickets This Session:</strong> {{ session_tickets_created }}</p>
+                    <p><strong>Saved Category (Cookie):</strong> {{ preferred_category }}</p>
+                    <p><strong>Saved Location (Cookie):</strong> {{ last_location }}</p>
+                </div>
+
+                <h3>Emergency Helplines</h3>
+                <p>For critical hazards (gas leaks, major flooding, power outages), contact duty engineers immediately:</p>
+                <ul>
+                    <li><strong>Electrical Desk:</strong> Ext. 4401</li>
+                    <li><strong>Plumbing &amp; Water:</strong> Ext. 4402</li>
+                    <li><strong>IT &amp; Network:</strong> Ext. 4409</li>
+                </ul>
+                <button type="button" id="toggle-hours-btn" class="btn btn-secondary">Show Maintenance Hours</button>
+                <p id="maintenance-hours" class="hidden-box"><strong>Working Hours:</strong> Mon–Sat, 7:00 AM – 8:00 PM (24/7 Emergency On-Call).</p>
+            </aside>
+        </section>
+    </main>
+
+    <footer id="main-footer">
+        <p>&copy; 2026 CampusFix Facility Management System. All Rights Reserved.</p>
+    </footer>
+
+    <script src="{% static 'tracker/js/script.js' %}"></script>
+</body>
+</html>

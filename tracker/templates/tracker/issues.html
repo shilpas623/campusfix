@@ -1,0 +1,192 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusFix | Track Issues</title>
+    <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+
+    <header id="main-header">
+        <h1>CampusFix</h1>
+        <p>Live Maintenance Logs &amp; Status Board</p>
+        <nav id="main-nav">
+            <ul>
+                <li><a href="{% url 'index' %}">Home</a></li>
+                <li><a href="{% url 'issues' %}" class="active">Track Issues</a></li>
+                <li><a href="{% url 'report' %}">Report an Issue</a></li>
+                {% if user_role == 'Staff' %}
+                    <li><a href="{% url 'manage_master_data' %}">Manage Buildings/Categories</a></li>
+                {% endif %}
+                <li>
+                    <form method="POST" action="{% url 'logout' %}" class="nav-logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="nav-logout-btn">Logout ({{ user.username }} - {{ user_role }})</button>
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section class="card session-panel">
+            <div class="session-header">
+                <h3>Active Session &amp; Browser Cookie Info</h3>
+                <form method="POST" action="{% url 'clear_preferences' %}" class="inline-form">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-small btn-danger">Reset Session &amp; Cookies</button>
+                </form>
+            </div>
+            <div class="session-grid">
+                <div class="session-item">
+                    <span class="session-label">Session Login Time</span>
+                    <strong>{{ login_time }}</strong>
+                </div>
+                <div class="session-item">
+                    <span class="session-label">Session Page Visits</span>
+                    <strong>{{ session_visits }}</strong>
+                </div>
+                <div class="session-item">
+                    <span class="session-label">Tickets Created (Session)</span>
+                    <strong>{{ session_tickets_created }}</strong>
+                </div>
+                <div class="session-item">
+                    <span class="session-label">Preferred Category (Cookie)</span>
+                    <strong>{{ preferred_category }}</strong>
+                </div>
+                <div class="session-item">
+                    <span class="session-label">Last Room (Cookie)</span>
+                    <strong>{{ last_location }}</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>
+                {% if user_role == 'Staff' %}
+                    All Campus Facility Tickets (Staff Admin View)
+                {% else %}
+                    My Submitted Facility Tickets (Student View)
+                {% endif %}
+            </h2>
+            <p>
+                {% if user_role == 'Staff' %}
+                    Search or filter database records, edit ticket details, resolve, or delete records.
+                {% else %}
+                    Showing tickets logged by <strong>{{ user.username }}</strong>. You can edit your open tickets or download attachments below.
+                {% endif %}
+            </p>
+
+            <div id="ajax-alert-container"></div>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert-banner {% if message.tags == 'error' %}alert-error{% endif %}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="GET" action="{% url 'issues' %}" class="toolbar" style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #dce1e7;">
+                <input type="text" id="search-input" name="q" value="{{ last_search_query }}" placeholder="Search building, room, description..." style="width: 32%; margin: 0;">
+
+                <select name="category" style="width: 22%; margin: 0;">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if category_filter == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+
+                <select name="status" style="width: 18%; margin: 0;">
+                    <option value="">All Statuses</option>
+                    <option value="Open" {% if status_filter == 'Open' %}selected{% endif %}>Open</option>
+                    <option value="In Progress" {% if status_filter == 'In Progress' %}selected{% endif %}>In Progress</option>
+                    <option value="Resolved" {% if status_filter == 'Resolved' %}selected{% endif %}>Resolved</option>
+                </select>
+
+                <button type="submit" class="btn btn-primary" style="width: auto; margin: 0; padding: 10px 16px;">Search DB</button>
+                <a href="{% url 'issues' %}" class="btn btn-secondary" style="width: auto; margin: 0; padding: 10px 14px;">Reset</a>
+                <span class="badge">Open: <strong id="open-count">{{ open_count }}</strong></span>
+            </form>
+
+            <table id="issues-table">
+                <thead>
+                    <tr>
+                        <th>Ticket ID</th>
+                        <th>Reported By</th>
+                        <th>Location</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Attachment</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="issues-tbody">
+                    {% for issue in issues %}
+                    <tr id="issue-row-{{ issue.id }}">
+                        <td><strong>{{ issue.ticket_code }}</strong></td>
+                        <td>{{ issue.created_by.username }}</td>
+                        <td>{{ issue.location_display }}</td>
+                        <td>{{ issue.category.name }}</td>
+                        <td>{{ issue.description }}</td>
+                        <td>
+                            {% if issue.attachment %}
+                                <a href="{% url 'download_attachment' issue.id %}" class="btn btn-small btn-download">
+                                    Download ({{ issue.filename|truncatechars:18 }})
+                                </a>
+                            {% else %}
+                                <span style="color: #7f8c8d; font-size: 0.85rem;">No file</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ issue.priority }}</td>
+                        <td class="status-cell">
+                            {% if issue.status == 'Open' %}
+                                <span class="status open">Open</span>
+                            {% elif issue.status == 'In Progress' %}
+                                <span class="status open">In Progress</span>
+                            {% else %}
+                                <span class="status resolved">Resolved</span>
+                            {% endif %}
+                        </td>
+                        <td class="action-group">
+                            {% if user_role == 'Staff' or issue.status != 'Resolved' %}
+                                <a href="{% url 'edit_issue' issue.id %}" class="btn btn-small btn-edit">Edit</a>
+                            {% endif %}
+
+                            {% if user_role == 'Staff' %}
+                                {% if issue.status != 'Resolved' %}
+                                    <button type="button"
+                                            class="btn btn-small ajax-resolve-btn"
+                                            data-url="{% url 'api_resolve_issue' issue.id %}">
+                                        Resolve
+                                    </button>
+                                {% else %}
+                                    <button type="button" class="btn btn-small btn-disabled" disabled>Completed</button>
+                                {% endif %}
+
+                                <form method="POST" action="{% url 'delete_issue' issue.id %}" class="inline-form" onsubmit="return confirm('Delete ticket {{ issue.ticket_code }} permanently?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-small btn-danger">Delete</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" style="text-align: center;">No matching maintenance issues found in database. <a href="{% url 'issues' %}">Clear filters</a> or <a href="{% url 'report' %}">report a new issue</a>.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <footer id="main-footer">
+        <p>&copy; 2026 CampusFix Facility Management System. All Rights Reserved.</p>
+    </footer>
+
+    <script src="{% static 'tracker/js/script.js' %}"></script>
+</body>
+</html>s

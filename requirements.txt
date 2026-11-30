@@ -1,0 +1,4 @@
+Django>=6.1,<6.2
+asgiref>=3.8
+sqlparse>=0.5
+tzdata>=2024.1

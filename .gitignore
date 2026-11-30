@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.py[cod]
+media/*
+!media/issue_attachments/
+media/issue_attachments/*
+!media/issue_attachments/inspection_report_sample.txt
+!media/issue_attachments/fault_report_ENG-A_206_ceiling_fan.pdf
+staticfiles/
+.env

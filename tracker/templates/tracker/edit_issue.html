@@ -1,0 +1,98 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CampusFix | Edit Ticket {{ issue.ticket_code }}</title>
+    <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+
+    <header id="main-header">
+        <h1>CampusFix</h1>
+        <p>Update Facility Maintenance Ticket</p>
+        <nav id="main-nav">
+            <ul>
+                <li><a href="{% url 'index' %}">Home</a></li>
+                <li><a href="{% url 'issues' %}" class="active">Track Issues</a></li>
+                <li><a href="{% url 'report' %}">Report an Issue</a></li>
+                {% if user_role == 'Staff' %}
+                    <li><a href="{% url 'manage_master_data' %}">Manage Buildings/Categories</a></li>
+                {% endif %}
+                <li>
+                    <form method="POST" action="{% url 'logout' %}" class="nav-logout-form">
+                        {% csrf_token %}
+                        <button type="submit" class="nav-logout-btn">Logout ({{ user.username }} - {{ user_role }})</button>
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="container">
+        <section id="overview-grid">
+            <article class="card">
+                <h2>Edit Ticket {{ issue.ticket_code }}</h2>
+                <p>Reported by <strong>{{ issue.created_by.username }}</strong> ({{ issue.created_by.email }}) — Current Priority: <strong>{{ issue.priority }}</strong> (auto-derived from urgency)</p>
+
+                {% if form.errors %}
+                    <div class="alert-banner alert-error">
+                        {{ form.errors }}
+                    </div>
+                {% endif %}
+
+                <form method="POST" action="{% url 'edit_issue' issue.id %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+
+                    <label for="building">Campus Building *</label>
+                    {{ form.building }}
+
+                    <label for="location">Room / Lab Number *</label>
+                    {{ form.room_number }}
+
+                    <label for="category">Issue Category *</label>
+                    {{ form.category }}
+
+                    <label for="urgency">Urgency Level (1 = Low, 5 = Critical) *</label>
+                    {{ form.urgency }}
+
+                    <label for="status">Ticket Status *</label>
+                    {{ form.status }}
+
+                    <label for="description">Detailed Description *</label>
+                    {{ form.description }}
+
+                    <label for="attachment">Replace Attachment (Optional)</label>
+                    {{ form.attachment }}
+
+                    <div style="display: flex; gap: 12px; margin-top: 20px;">
+                        <button type="submit" class="btn btn-primary" style="flex: 1;">Save Changes</button>
+                        <a href="{% url 'issues' %}" class="btn btn-secondary" style="margin-top: 0; text-align: center;">Cancel</a>
+                    </div>
+                </form>
+            </article>
+
+            <aside class="card sidebar">
+                <h3>Ticket Audit Log (MaintenanceLog)</h3>
+                <p>Database history of creation and updates for <strong>{{ issue.ticket_code }}</strong>:</p>
+                <ul style="margin-top: 10px;">
+                    {% for log in logs %}
+                        <li style="margin-bottom: 10px;">
+                            <strong>{{ log.logged_at|date:"d M Y, H:i" }}</strong><br>
+                            {{ log.action_note }}
+                        </li>
+                    {% empty %}
+                        <li>No activity logs recorded yet.</li>
+                    {% endfor %}
+                </ul>
+            </aside>
+        </section>
+    </main>
+
+    <footer id="main-footer">
+        <p>&copy; 2026 CampusFix Facility Management System. All Rights Reserved.</p>
+    </footer>
+
+</body>
+</html>
