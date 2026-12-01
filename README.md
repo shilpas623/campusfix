@@ -22,5 +22,6 @@ A full-stack, database-driven web application built with **Python 3.12+, Django 
    venv\Scripts\activate        # Mac/Linux: source venv/bin/activate
    pip install -r requirements.txt
    python manage.py migrate
-   python manage.py runserver```
+   python manage.py runserver
+   ```
    
