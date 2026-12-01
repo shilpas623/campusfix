@@ -243,7 +243,7 @@ def report(request):
 
             request.session['session_tickets_created'] = request.session.get('session_tickets_created', 0) + 1
 
-            messages.success(request, f"Ticket {new_issue.ticket_code()} created via ModelForm!")
+            messages.success(request, f"Ticket {new_issue.ticket_code()} created successfully!")
             response = redirect('issues')
             response.set_cookie('campusfix_preferred_category', new_issue.category.name, max_age=604800)
             response.set_cookie('campusfix_last_location', new_issue.room_number, max_age=604800)

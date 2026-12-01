@@ -23,7 +23,7 @@
 
     <main class="container">
         <section class="card auth-card">
-            <h2>Register Student Account</h2>
+            <h2>Register Student / Faculty Account</h2>
             <p>Public signups are registered with the <strong>Student / Faculty</strong> role. Maintenance Staff privileges are assigned exclusively by the system administrator.</p>
 
             {% if messages %}
@@ -47,7 +47,7 @@
                 <label for="confirm_password">Confirm Password *</label>
                 <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter password" required>
 
-                <button type="submit" class="btn btn-primary">Create Student Account</button>
+                <button type="submit" class="btn btn-primary">Create Student / Faculty Account</button>
             </form>
 
             <p class="auth-switch">Already have an account? <a href="{% url 'login' %}">Login here</a>.</p>
@@ -59,4 +59,4 @@
     </footer>
 
 </body>
-</html>s
+</html>

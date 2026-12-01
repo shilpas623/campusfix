@@ -18,7 +18,12 @@
                 {% if user.is_authenticated %}
                     <li><a href="{% url 'issues' %}">Track Issues</a></li>
                     <li><a href="{% url 'report' %}">Report an Issue</a></li>
-                    <li><a href="{% url 'logout' %}" class="nav-logout">Logout ({{ user.username }} - {{ user_role }})</a></li>
+                    <li>
+                        <form method="POST" action="{% url 'logout' %}" class="nav-logout-form">
+                            {% csrf_token %}
+                            <button type="submit" class="nav-logout-btn">Logout ({{ user.username }} - {{ user_role }})</button>
+                        </form>
+                    </li>
                 {% else %}
                     <li><a href="{% url 'login' %}">Login</a></li>
                     <li><a href="{% url 'signup' %}">Sign Up</a></li>

@@ -38,7 +38,8 @@
 
                 {% if form.errors %}
                     <div class="alert-banner alert-error">
-                        {{ form.errors }}
+                        {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                        {% for field in form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
                     </div>
                 {% endif %}
 

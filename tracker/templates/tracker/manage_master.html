@@ -39,7 +39,10 @@
             <article class="card">
                 <h2>Campus Buildings ({{ buildings.count }})</h2>
                 {% if building_form.errors %}
-                    <div class="alert-banner alert-error">{{ building_form.errors }}</div>
+                    <div class="alert-banner alert-error">
+                        {% for error in building_form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                        {% for field in building_form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+                    </div>
                 {% endif %}
                 <form method="POST" action="{% url 'manage_master_data' %}">
                     {% csrf_token %}
@@ -75,7 +78,7 @@
                                 <td style="white-space: nowrap;">
                                     <button type="submit" class="btn btn-small btn-edit">Save</button>
                             </form>
-                                    <form method="POST" action="{% url 'delete_building' b.id %}" class="inline-form">
+                                    <form method="POST" action="{% url 'delete_building' b.id %}" class="inline-form" onsubmit="return confirm('Delete building {{ b.code }}?');">
                                         {% csrf_token %}
                                         <button type="submit" class="btn btn-small btn-danger">Delete</button>
                                     </form>
@@ -89,7 +92,10 @@
             <article class="card">
                 <h2>Maintenance Categories ({{ categories.count }})</h2>
                 {% if category_form.errors %}
-                    <div class="alert-banner alert-error">{{ category_form.errors }}</div>
+                    <div class="alert-banner alert-error">
+                        {% for error in category_form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                        {% for field in category_form %}{% for error in field.errors %}<div>{{ field.label }}: {{ error }}</div>{% endfor %}{% endfor %}
+                    </div>
                 {% endif %}
                 <form method="POST" action="{% url 'manage_master_data' %}">
                     {% csrf_token %}
@@ -125,7 +131,7 @@
                                 <td style="white-space: nowrap;">
                                     <button type="submit" class="btn btn-small btn-edit">Save</button>
                             </form>
-                                    <form method="POST" action="{% url 'delete_category' c.id %}" class="inline-form">
+                                    <form method="POST" action="{% url 'delete_category' c.id %}" class="inline-form" onsubmit="return confirm('Delete category {{ c.name }}?');">
                                         {% csrf_token %}
                                         <button type="submit" class="btn btn-small btn-danger">Delete</button>
                                     </form>
