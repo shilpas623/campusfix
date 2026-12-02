@@ -1,10 +1,13 @@
 import os
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 from .models import MaintenanceIssue, Building, Category
 
 
 def validate_attachment_file(uploaded_file):
-    if uploaded_file:
+    # Only freshly uploaded files are checked. A file already stored on the ticket is
+    # returned untouched (it may even be missing from disk, and must not crash the edit).
+    if uploaded_file and isinstance(uploaded_file, UploadedFile):
         allowed_extensions = ['.jpg', '.jpeg', '.png', '.pdf', '.docx', '.txt']
         ext = os.path.splitext(uploaded_file.name)[1].lower()
         if ext not in allowed_extensions:
@@ -141,7 +144,10 @@ class BuildingForm(forms.ModelForm):
         return (self.cleaned_data.get('code') or '').strip().upper()
 
     def clean_name(self):
-        return (self.cleaned_data.get('name') or '').strip()
+        name = (self.cleaned_data.get('name') or '').strip()
+        if Building.objects.filter(name__iexact=name).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("A building with this name already exists.")
+        return name
 
 
 class CategoryForm(forms.ModelForm):
@@ -155,4 +161,7 @@ class CategoryForm(forms.ModelForm):
         }
 
     def clean_name(self):
-        return (self.cleaned_data.get('name') or '').strip()
+        name = (self.cleaned_data.get('name') or '').strip()
+        if Category.objects.filter(name__iexact=name).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("A category with this name already exists.")
+        return name

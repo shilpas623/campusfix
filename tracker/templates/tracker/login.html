@@ -35,6 +35,8 @@
             <form method="POST" action="{% url 'login' %}">
                 {% csrf_token %}
 
+                <input type="hidden" name="next" value="{{ next }}">
+
                 <label for="username">Username *</label>
                 <input type="text" id="username" name="username" placeholder="Enter your username" required>
 

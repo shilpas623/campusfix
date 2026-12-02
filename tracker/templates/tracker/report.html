@@ -62,10 +62,9 @@
                     <select id="category" name="category">
                         {% for cat in categories_list %}
                             <option value="{{ cat.id }}"
-                                    data-cost="{{ cat.base_cost }}"
-                                    data-sla="{{ cat.sla_hours }}"
+                                    {% if user_role == 'Staff' %}data-cost="{{ cat.base_cost }}" data-sla="{{ cat.sla_hours }}"{% endif %}
                                     {% if form.category.value|stringformat:"s" == cat.id|stringformat:"s" %}selected{% endif %}>
-                                {{ cat.name }} (Base: ₹{{ cat.base_cost }} | SLA: {{ cat.sla_hours }}h)
+                                {{ cat.name }}{% if user_role == 'Staff' %} (Base: ₹{{ cat.base_cost }} | SLA: {{ cat.sla_hours }}h){% endif %}
                             </option>
                         {% endfor %}
                     </select>
@@ -92,12 +91,14 @@
                     <p><strong>Preferred Category Cookie:</strong> {{ saved_category }}</p>
                 </div>
 
-                <h3>Live SLA &amp; Cost Estimator</h3>
-                <p>Calculated dynamically from database category rates and urgency level:</p>
+                {% if user_role == 'Staff' %}
+                <h3>Live SLA &amp; Cost Estimator (Staff only)</h3>
+                <p>Internal planning figures calculated from category rates and urgency. These are the college's expected repair budget and response target, not a charge to the reporter:</p>
                 <div class="estimator-box">
                     <p><strong>Estimated Response Time:</strong> <span id="est-sla">--</span></p>
                     <p><strong>Estimated Repair Budget:</strong> ₹<span id="est-cost">--</span></p>
                 </div>
+                {% endif %}
 
                 <h3>Recently Logged</h3>
                 <ul id="recent-submissions">

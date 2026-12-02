@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.db import IntegrityError
 from django.contrib.auth.models import User
-from .models import UserProfile, Building, Category, MaintenanceIssue, IssueAssignment
+from .models import UserProfile, Building, Category, MaintenanceIssue, IssueAssignment, TechnicianSkill
 
 
 class CampusFixTests(TestCase):
@@ -144,7 +144,126 @@ class CampusFixTests(TestCase):
         })
         self.assertEqual(User.objects.filter(username='student1').count(), 1)
         self.assertEqual(response.status_code, 200)
+
     def test_non_numeric_filters_and_master_ids_handled_safely(self):
         self.client.login(username='staff1', password='StrongPassword@123')
         self.assertEqual(self.client.get(reverse('issues'), {'category': 'abc'}).status_code, 200)
         self.assertEqual(self.client.post(reverse('manage_master_data'), {'action': 'edit_building', 'building_id': 'abc', 'code': 'X', 'name': 'Y', 'floors': 1}).status_code, 302)
+
+    def test_students_do_not_see_sla_or_cost_estimator(self):
+        self.client.login(username='student1', password='StrongPassword@123')
+        html = self.client.get(reverse('report')).content.decode()
+        self.assertNotIn('est-cost', html)
+        self.assertNotIn('est-sla', html)
+        self.assertNotIn('SLA', html)
+        self.assertNotIn('Base:', html)
+
+    def test_staff_see_sla_and_cost_estimator(self):
+        self.client.login(username='staff1', password='StrongPassword@123')
+        html = self.client.get(reverse('report')).content.decode()
+        self.assertIn('est-cost', html)
+        self.assertIn('est-sla', html)
+
+    def test_status_only_edit_keeps_original_cost_snapshot(self):
+        self.category.base_cost = 1000
+        self.category.save()
+        self.client.login(username='staff1', password='StrongPassword@123')
+        response = self.client.post(reverse('edit_issue', args=[self.issue.id]), {
+            'building': self.building.id,
+            'room_number': '101',
+            'category': self.category.id,
+            'urgency': 3,
+            'status': 'In Progress',
+            'description': 'Ceiling fan sparking',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.issue.refresh_from_db()
+        self.assertEqual(self.issue.status, 'In Progress')
+        self.assertEqual(self.issue.estimated_cost, 2400)
+
+    def test_login_redirects_to_next_page_and_rejects_external_urls(self):
+        creds = {'username': 'student1', 'password': 'StrongPassword@123'}
+        response = self.client.post(reverse('login'), {**creds, 'next': reverse('report')})
+        self.assertRedirects(response, reverse('report'), fetch_redirect_response=False)
+        self.client.logout()
+        response = self.client.post(reverse('login'), {**creds, 'next': 'https://evil.example.com/'})
+        self.assertRedirects(response, reverse('issues'), fetch_redirect_response=False)
+
+    def test_open_count_ignores_search_and_matches_resolve_api(self):
+        MaintenanceIssue.objects.create(
+            created_by=self.student, building=self.building, category=self.category,
+            room_number='202', urgency=2, estimated_cost=1600,
+            description='Loose socket', status='Open',
+        )
+        self.client.login(username='staff1', password='StrongPassword@123')
+        response = self.client.get(reverse('issues'), {'q': 'Loose'})
+        self.assertEqual(response.context['open_count'], 2)
+        api = self.client.post(reverse('api_resolve_issue', args=[self.issue.id]))
+        self.assertEqual(api.json()['open_count'], 1)
+
+    def test_search_by_ticket_code(self):
+        self.client.login(username='student1', password='StrongPassword@123')
+        response = self.client.get(reverse('issues'), {'q': self.issue.ticket_code()})
+        self.assertContains(response, 'Ceiling fan sparking')
+        response = self.client.get(reverse('issues'), {'q': 'cf-9999'})
+        self.assertNotContains(response, 'Ceiling fan sparking')
+
+    def test_category_change_reroutes_to_skilled_technician(self):
+        plumbing = Category.objects.create(name='Plumbing', base_cost=600, sla_hours=12)
+        second = User.objects.create_user(
+            username='staff2', email='staff2@example.com', password='StrongPassword@123')
+        profile2 = UserProfile.objects.create(user=second, role='Staff')
+        TechnicianSkill.objects.filter(technician=profile2, category=self.category).delete()
+        IssueAssignment.objects.create(issue=self.issue, assigned_to=self.staff)
+
+        self.client.login(username='staff1', password='StrongPassword@123')
+        response = self.client.post(reverse('edit_issue', args=[self.issue.id]), {
+            'building': self.building.id,
+            'room_number': '101',
+            'category': plumbing.id,
+            'urgency': 3,
+            'status': 'Open',
+            'description': 'Ceiling fan sparking',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.issue.refresh_from_db()
+        self.assertEqual(IssueAssignment.objects.get(issue=self.issue).assigned_to, second)
+        self.assertEqual(self.issue.estimated_cost, 1800)
+
+    def test_new_tickets_go_to_least_loaded_skilled_technician(self):
+        second = User.objects.create_user(
+            username='staff2', email='staff2@example.com', password='StrongPassword@123')
+        UserProfile.objects.create(user=second, role='Staff')
+        IssueAssignment.objects.create(issue=self.issue, assigned_to=self.staff)
+
+        self.client.login(username='student1', password='StrongPassword@123')
+        self.client.post(reverse('report'), {
+            'building': self.building.id,
+            'room_number': '305',
+            'category': self.category.id,
+            'urgency': 2,
+            'description': 'Socket not working',
+        })
+        created = MaintenanceIssue.objects.get(room_number='305')
+        self.assertEqual(IssueAssignment.objects.get(issue=created).assigned_to, second)
+
+    def test_duplicate_building_name_is_case_insensitive(self):
+        self.client.login(username='staff1', password='StrongPassword@123')
+        self.client.post(reverse('manage_master_data'), {
+            'action': 'add_building', 'code': 'NEW-1', 'name': 'engineering block a', 'floors': 2,
+        })
+        self.assertFalse(Building.objects.filter(code='NEW-1').exists())
+
+    def test_editing_ticket_with_missing_attachment_file_does_not_crash(self):
+        self.issue.attachment = 'issue_attachments/ghost_file_that_does_not_exist.txt'
+        self.issue.save()
+        self.client.login(username='staff1', password='StrongPassword@123')
+        response = self.client.post(reverse('edit_issue', args=[self.issue.id]), {
+            'building': self.building.id,
+            'room_number': '101',
+            'category': self.category.id,
+            'urgency': 3,
+            'status': 'In Progress',
+            'description': 'Ceiling fan sparking',
+        })
+        self.assertEqual(response.status_code, 302)

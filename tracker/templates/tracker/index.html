@@ -18,6 +18,7 @@
                 {% if user.is_authenticated %}
                     <li><a href="{% url 'issues' %}">Track Issues</a></li>
                     <li><a href="{% url 'report' %}">Report an Issue</a></li>
+                    {% if user_role == 'Staff' %}<li><a href="{% url 'manage_master_data' %}">Manage Buildings/Categories</a></li>{% endif %}
                     <li>
                         <form method="POST" action="{% url 'logout' %}" class="nav-logout-form">
                             {% csrf_token %}

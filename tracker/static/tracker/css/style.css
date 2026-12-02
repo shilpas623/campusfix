@@ -370,6 +370,11 @@ tr:hover {
     color: #d35400;
 }
 
+.status.in-progress {
+    background-color: #d6eaf8;
+    color: #21618c;
+}
+
 .status.resolved {
     background-color: #d4efdf;
     color: #1e8449;

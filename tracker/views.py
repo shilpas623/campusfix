@@ -1,9 +1,10 @@
 import os
+import re
 from datetime import datetime
 from decimal import Decimal
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import FileResponse, Http404, JsonResponse
-from django.db.models import Q, ProtectedError
+from django.db.models import Count, Q, ProtectedError
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from django.contrib.auth import authenticate, login, logout
@@ -12,6 +13,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.contrib import messages
+from django.utils.http import url_has_allowed_host_and_scheme
 from .models import (
     MaintenanceIssue,
     UserProfile,
@@ -36,6 +38,24 @@ def get_user_role(user):
         return 'Staff'
     profile, _ = UserProfile.objects.get_or_create(user=user)
     return profile.role
+
+
+def pick_technician(category):
+    """Return the Staff user with the fewest unresolved tickets among those skilled in
+    `category`; if nobody has that skill, the least-loaded Staff user overall."""
+    def least_loaded(profiles):
+        return profiles.annotate(
+            open_load=Count(
+                'user__assigned_tickets',
+                filter=Q(user__assigned_tickets__issue__status__in=['Open', 'In Progress']),
+                distinct=True,
+            )
+        ).order_by('open_load', 'id').first()
+
+    profile = least_loaded(UserProfile.objects.filter(role='Staff', skills=category))
+    if profile is None:
+        profile = least_loaded(UserProfile.objects.filter(role='Staff'))
+    return profile.user if profile else None
 
 
 def index(request):
@@ -70,6 +90,12 @@ def signup_view(request):
 
         if not username or not email or not password:
             messages.error(request, "All fields are required.")
+            return render(request, 'tracker/signup.html')
+
+        try:
+            User._meta.get_field('username').run_validators(username)
+        except ValidationError as exc:
+            messages.error(request, "Invalid username: " + " ".join(exc.messages))
             return render(request, 'tracker/signup.html')
 
         try:
@@ -113,8 +139,14 @@ def signup_view(request):
 
 
 def login_view(request):
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = ''
+
     if request.user.is_authenticated:
-        return redirect('issues')
+        return redirect(next_url or 'issues')
 
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -128,11 +160,11 @@ def login_view(request):
             request.session['session_visits'] = 1
 
             messages.success(request, f"Logged in as {user.username}.")
-            return redirect('issues')
+            return redirect(next_url or 'issues')
         else:
             messages.error(request, "Invalid username or password.")
 
-    return render(request, 'tracker/login.html')
+    return render(request, 'tracker/login.html', {'next': next_url})
 
 
 @require_POST
@@ -157,13 +189,17 @@ def issues(request):
     if 'q' in request.GET:
         request.session['last_search_query'] = search_query
 
-    base_queryset = MaintenanceIssue.objects.select_related('building', 'category', 'created_by').order_by('-created_at')
+    base_queryset = MaintenanceIssue.objects.select_related('building', 'category', 'created_by', 'assignment__assigned_to').order_by('-created_at')
 
     if role != 'Staff':
         base_queryset = base_queryset.filter(created_by=request.user)
 
+    # Header badge = whole visible scope (all tickets for Staff, own tickets for students),
+    # never the search/filter result, so it always agrees with the Resolve API's count.
+    open_count = base_queryset.filter(status='Open').count()
+
     if search_query:
-        base_queryset = base_queryset.filter(
+        search_q = (
             Q(room_number__icontains=search_query)
             | Q(description__icontains=search_query)
             | Q(created_by__username__icontains=search_query)
@@ -171,6 +207,11 @@ def issues(request):
             | Q(building__name__icontains=search_query)
             | Q(category__name__icontains=search_query)
         )
+        # Allow searching by the ticket number shown in the table (e.g. "#CF-105" or "CF-105")
+        code_match = re.fullmatch(r'#?(?:cf-)?(\d+)', search_query, re.IGNORECASE)
+        if code_match and len(code_match.group(1)) <= 9:
+            search_q |= Q(id=int(code_match.group(1)) - 100)
+        base_queryset = base_queryset.filter(search_q)
 
     if status_filter in ['Open', 'In Progress', 'Resolved']:
         base_queryset = base_queryset.filter(status=status_filter)
@@ -178,7 +219,6 @@ def issues(request):
     if category_filter.isdigit():
         base_queryset = base_queryset.filter(category_id=category_filter)
 
-    open_count = base_queryset.filter(status='Open').count()
     preferred_category = request.COOKIES.get('campusfix_preferred_category', 'None')
     last_location = request.COOKIES.get('campusfix_last_location', 'None')
 
@@ -230,14 +270,11 @@ def report(request):
                 action_note=f"Ticket created with priority {new_issue.priority} (Urgency {new_issue.urgency}/5)",
             )
 
-            skilled_staff = UserProfile.objects.filter(role='Staff', skills=new_issue.category).first()
-            if not skilled_staff:
-                skilled_staff = UserProfile.objects.filter(role='Staff').first()
-
-            if skilled_staff:
+            technician = pick_technician(new_issue.category)
+            if technician:
                 IssueAssignment.objects.create(
                     issue=new_issue,
-                    assigned_to=skilled_staff.user,
+                    assigned_to=technician,
                     remarks=f"Auto-routed for {new_issue.category.name} maintenance",
                 )
 
@@ -263,7 +300,7 @@ def report(request):
         'categories_list': Category.objects.all(),
         'recent_issues': recent_issues,
         'user_role': role,
-        'saved_category': saved_category_name or 'Electrical',
+        'saved_category': saved_category_name or 'None yet',
         'session_tickets_created': request.session.get('session_tickets_created', 0),
     })
 
@@ -283,21 +320,46 @@ def edit_issue(request, issue_id):
             return redirect('issues')
 
     if request.method == 'POST':
+        old_attachment_name = issue.attachment.name if issue.attachment else ''
         form = MaintenanceIssueEditForm(request.POST, request.FILES, instance=issue)
         if role != 'Staff':
             form.fields['status'].disabled = True
 
         if form.is_valid():
             updated_issue = form.save(commit=False)
-            updated_issue.estimated_cost = updated_issue.category.base_cost * Decimal(updated_issue.urgency)
+            # Cost is a snapshot: only re-price when category or urgency actually changed,
+            # so a status-only edit never re-prices the ticket at a newer category rate.
+            if 'category' in form.changed_data or 'urgency' in form.changed_data:
+                updated_issue.estimated_cost = updated_issue.category.base_cost * Decimal(updated_issue.urgency)
             updated_issue.save()
+
+            # A replaced or cleared attachment must not stay behind on disk
+            new_attachment_name = updated_issue.attachment.name if updated_issue.attachment else ''
+            if old_attachment_name and old_attachment_name != new_attachment_name:
+                updated_issue.attachment.storage.delete(old_attachment_name)
+
+            # A different category needs a technician skilled in that category
+            reroute_note = ''
+            if 'category' in form.changed_data:
+                new_technician = pick_technician(updated_issue.category)
+                current = IssueAssignment.objects.filter(issue=updated_issue).first()
+                if new_technician and (current is None or current.assigned_to_id != new_technician.id):
+                    IssueAssignment.objects.update_or_create(
+                        issue=updated_issue,
+                        defaults={
+                            'assigned_to': new_technician,
+                            'remarks': f"Re-routed for {updated_issue.category.name} maintenance",
+                        },
+                    )
+                    reroute_note = f" Re-routed to {new_technician.username}."
 
             MaintenanceLog.objects.create(
                 issue=updated_issue,
                 updated_by=request.user,
                 action_note=(
                     f"Ticket updated by {request.user.username}: "
-                    f"Priority={updated_issue.priority}, Status={updated_issue.status}, Urgency={updated_issue.urgency}/5"
+                    f"Priority={updated_issue.priority}, Status={updated_issue.status}, Urgency={updated_issue.urgency}/5."
+                    + reroute_note
                 ),
             )
 

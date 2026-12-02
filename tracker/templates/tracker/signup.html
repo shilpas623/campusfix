@@ -36,10 +36,10 @@
                 {% csrf_token %}
 
                 <label for="username">Username *</label>
-                <input type="text" id="username" name="username" placeholder="Choose a username" required>
+                <input type="text" id="username" name="username" value="{{ request.POST.username }}" placeholder="Choose a username" required>
 
                 <label for="email">Campus Email *</label>
-                <input type="email" id="email" name="email" placeholder="you@campus.edu" required>
+                <input type="email" id="email" name="email" value="{{ request.POST.email }}" placeholder="you@campus.edu" required>
 
                 <label for="password">Password *</label>
                 <input type="password" id="password" name="password" placeholder="Enter password" required>

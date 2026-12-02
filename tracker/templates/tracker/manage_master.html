@@ -78,7 +78,7 @@
                                 <td style="white-space: nowrap;">
                                     <button type="submit" class="btn btn-small btn-edit">Save</button>
                             </form>
-                                    <form method="POST" action="{% url 'delete_building' b.id %}" class="inline-form" onsubmit="return confirm('Delete building {{ b.code }}?');">
+                                    <form method="POST" action="{% url 'delete_building' b.id %}" class="inline-form" onsubmit="return confirm('Delete building {{ b.code|escapejs }}?');">
                                         {% csrf_token %}
                                         <button type="submit" class="btn btn-small btn-danger">Delete</button>
                                     </form>
@@ -131,7 +131,7 @@
                                 <td style="white-space: nowrap;">
                                     <button type="submit" class="btn btn-small btn-edit">Save</button>
                             </form>
-                                    <form method="POST" action="{% url 'delete_category' c.id %}" class="inline-form" onsubmit="return confirm('Delete category {{ c.name }}?');">
+                                    <form method="POST" action="{% url 'delete_category' c.id %}" class="inline-form" onsubmit="return confirm('Delete category {{ c.name|escapejs }}?');">
                                         {% csrf_token %}
                                         <button type="submit" class="btn btn-small btn-danger">Delete</button>
                                     </form>

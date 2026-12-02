@@ -104,7 +104,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const estCostSpan = document.getElementById("est-cost");
 
     function updateEstimates() {
-        if (!categorySelect || !urgencyInput) return;
+        if (!categorySelect || !urgencyInput || !estCostSpan || !estSlaSpan) return;
 
         const selectedOption = categorySelect.options[categorySelect.selectedIndex];
         const baseCost = parseFloat(selectedOption?.getAttribute("data-cost")) || 500;

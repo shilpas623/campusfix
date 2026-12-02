@@ -119,6 +119,8 @@
                         <th>Description</th>
                         <th>Attachment</th>
                         <th>Priority</th>
+                        {% if user_role == 'Staff' %}<th>Est. Cost (₹)</th>{% endif %}
+                        <th>Assigned To</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -141,11 +143,13 @@
                             {% endif %}
                         </td>
                         <td>{{ issue.priority }}</td>
+                        {% if user_role == 'Staff' %}<td>{{ issue.estimated_cost|floatformat:0 }}</td>{% endif %}
+                        <td>{% if issue.assignment %}{{ issue.assignment.assigned_to.username }}{% else %}<span style="color: #7f8c8d; font-size: 0.85rem;">Unassigned</span>{% endif %}</td>
                         <td class="status-cell">
                             {% if issue.status == 'Open' %}
                                 <span class="status open">Open</span>
                             {% elif issue.status == 'In Progress' %}
-                                <span class="status open">In Progress</span>
+                                <span class="status in-progress">In Progress</span>
                             {% else %}
                                 <span class="status resolved">Resolved</span>
                             {% endif %}
@@ -175,7 +179,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="9" style="text-align: center;">No matching maintenance issues found in database. <a href="{% url 'issues' %}">Clear filters</a> or <a href="{% url 'report' %}">report a new issue</a>.</td>
+                        <td colspan="{% if user_role == 'Staff' %}11{% else %}10{% endif %}" style="text-align: center;">No matching maintenance issues found in database. <a href="{% url 'issues' %}">Clear filters</a> or <a href="{% url 'report' %}">report a new issue</a>.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -189,4 +193,4 @@
 
     <script src="{% static 'tracker/js/script.js' %}"></script>
 </body>
-</html>s
+</html>

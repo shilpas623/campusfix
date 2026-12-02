@@ -165,7 +165,7 @@ class MaintenanceLog(models.Model):
 @receiver(post_save, sender=UserProfile)
 def assign_default_staff_skills(sender, instance, **kwargs):
     if instance.role == 'Staff':
-        for cat in Category.objects.all()[:2]:
+        for cat in Category.objects.order_by('id')[:2]:
             TechnicianSkill.objects.get_or_create(
                 technician=instance,
                 category=cat,
